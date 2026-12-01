@@ -81,14 +81,14 @@ public sealed class HomeForm : Form
 
         var simulator = new HomeOptionButton
         {
-            Text = "Simulator\n\nComing soon",
-            Enabled = false,
-            AccessibleName = "Simulator — coming soon",
-            AccessibleDescription = "Simulator is not available yet",
+            Text = "Queuing\nModel\nSimulator",
+            AccessibleName = "Queuing Model Simulator",
+            AccessibleDescription = "Open the queuing model simulator",
             TabIndex = 1
         };
 
-        calculator.Click += (_, _) => OpenCalculator();
+        calculator.Click += (_, _) => OpenChild(() => new MainForm());
+        simulator.Click += (_, _) => OpenChild(() => new SimulatorForm());
 
         options.Controls.Add(calculator, 1, 0);
         options.Controls.Add(simulator, 3, 0);
@@ -99,9 +99,11 @@ public sealed class HomeForm : Form
         AcceptButton = calculator;
     }
 
-    private void OpenCalculator()
+    // Opens the calculator or the simulator in place of the home screen. The window
+    // size, position and state carry over, and come back when the child form closes.
+    private void OpenChild(Func<Form> create)
     {
-        using var calculator = new MainForm();
+        using Form child = create();
 
         // Preserve the normal window bounds, even when maximized.
         Rectangle normalBounds =
@@ -114,25 +116,25 @@ public sealed class HomeForm : Form
                 ? FormWindowState.Maximized
                 : FormWindowState.Normal;
 
-        calculator.StartPosition = FormStartPosition.Manual;
-        calculator.Bounds = normalBounds;
-        calculator.WindowState = savedState;
+        child.StartPosition = FormStartPosition.Manual;
+        child.Bounds = normalBounds;
+        child.WindowState = savedState;
 
-        // Remember the calculator's latest size, position and state.
+        // Remember the child window's latest size, position and state.
         void CaptureWindowSettings()
         {
-            if (calculator.IsDisposed ||
-                calculator.WindowState == FormWindowState.Minimized)
+            if (child.IsDisposed ||
+                child.WindowState == FormWindowState.Minimized)
             {
                 return;
             }
 
-            savedState = calculator.WindowState;
+            savedState = child.WindowState;
 
             Rectangle currentBounds =
                 savedState == FormWindowState.Normal
-                    ? calculator.Bounds
-                    : calculator.RestoreBounds;
+                    ? child.Bounds
+                    : child.RestoreBounds;
 
             if (currentBounds.Width > 0 && currentBounds.Height > 0)
             {
@@ -140,15 +142,15 @@ public sealed class HomeForm : Form
             }
         }
 
-        calculator.Resize += (_, _) => CaptureWindowSettings();
-        calculator.LocationChanged += (_, _) => CaptureWindowSettings();
-        calculator.FormClosing += (_, _) => CaptureWindowSettings();
+        child.Resize += (_, _) => CaptureWindowSettings();
+        child.LocationChanged += (_, _) => CaptureWindowSettings();
+        child.FormClosing += (_, _) => CaptureWindowSettings();
 
         Hide();
 
         try
         {
-            calculator.ShowDialog();
+            child.ShowDialog();
         }
         finally
         {

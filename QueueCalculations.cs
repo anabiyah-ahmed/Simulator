@@ -4,6 +4,9 @@ namespace QueuingModelCalculator
 {
     public static class QueueCalculations
     {
+        // Largest supported number of servers. Keeps a^n/n! within double range.
+        public const int MaxServers = 500;
+
         private static void EnsureFinite(params double[] values)
         {
             foreach (double value in values)
@@ -221,6 +224,134 @@ namespace QueuingModelCalculator
                 AverageSystemLength = averageSystemLength
             };
         }
+
+
+        // =========================================================
+        // MULTI-SERVER MODELS
+        // =========================================================
+
+        // ---------------------------------------------------------
+        // M/M/c  (exact)
+        // Poisson arrivals, exponential service: Ca² = Cs² = 1.
+        // ---------------------------------------------------------
+        public static MultiServerResult CalculateMMC(
+            int servers,
+            double arrivalRate,
+            double serviceRate)
+        {
+            DistributionCalculations.Positive(arrivalRate, "Arrival rate");
+            DistributionCalculations.Positive(serviceRate, "Service rate");
+
+            // Exponential: Var = mean²
+            return CalculateGGC(
+                servers, arrivalRate, serviceRate,
+                1 / (arrivalRate * arrivalRate),
+                1 / (serviceRate * serviceRate));
+        }
+
+
+        // ---------------------------------------------------------
+        // M/G/c  (G/G/c approximation with Ca² = 1)
+        // ---------------------------------------------------------
+        public static MultiServerResult CalculateMGC(
+            int servers,
+            double arrivalRate,
+            double meanServiceTime,
+            double serviceVariance)
+        {
+            DistributionCalculations.Positive(arrivalRate, "Arrival rate");
+            DistributionCalculations.Positive(meanServiceTime, "Mean service time");
+            DistributionCalculations.NonNegative(serviceVariance, "Service variance");
+
+            return CalculateGGC(
+                servers, arrivalRate, 1 / meanServiceTime,
+                1 / (arrivalRate * arrivalRate),
+                serviceVariance);
+        }
+
+
+        // ---------------------------------------------------------
+        // G/G/c  (Allen-Cunneen approximation)
+        //
+        //   a   = λ / μ                    (offered load)
+        //   ρ   = a / c                    (utilization per server)
+        //   P0  = [ Σ(n=0..c-1) aⁿ/n! + aᶜ / (c!(1-ρ)) ]⁻¹
+        //   Lq(M/M/c) = P0 · aᶜ · ρ / ( c! (1-ρ)² )
+        //   Lq(G/G/c) ≈ Lq(M/M/c) · (Ca² + Cs²) / 2
+        //   Wq = Lq / λ,  W = Wq + 1/μ,  L = Lq + a
+        // ---------------------------------------------------------
+        public static MultiServerResult CalculateGGC(
+            int servers,
+            double arrivalRate,
+            double serviceRate,
+            double arrivalVariance,
+            double serviceVariance)
+        {
+            if (servers < 1 || servers > MaxServers)
+                throw new ArgumentException(
+                    $"Number of servers must be between 1 and {MaxServers}.");
+            DistributionCalculations.Positive(arrivalRate, "Arrival rate");
+            DistributionCalculations.Positive(serviceRate, "Service rate");
+            DistributionCalculations.NonNegative(arrivalVariance, "Arrival variance");
+            DistributionCalculations.NonNegative(serviceVariance, "Service variance");
+
+            double offeredLoad = arrivalRate / serviceRate;
+            double utilization = offeredLoad / servers;
+
+            if (utilization >= 1)
+                throw new InvalidOperationException(
+                    "The system is unstable because ρ = λ/(cμ) ≥ 1. " +
+                    "The queue will not reach a steady state.");
+
+            // Build aⁿ/n! iteratively to avoid overflow from powers and factorials.
+            double term = 1, sum = 0;
+            for (int n = 0; n < servers; n++)
+            {
+                sum += term;
+                term *= offeredLoad / (n + 1);
+            }
+            // Now term = aᶜ / c!
+
+            double probabilityZero = 1 / (sum + term / (1 - utilization));
+
+            // Erlang C: probability an arriving customer must wait
+            double probabilityWait = term / (1 - utilization) * probabilityZero;
+
+            // Lq(M/M/c) = P0 · aᶜ · ρ / (c! (1-ρ)²)
+            double lqMMc = probabilityZero * term * utilization /
+                ((1 - utilization) * (1 - utilization));
+
+            double caSquared = arrivalVariance * arrivalRate * arrivalRate;
+            double csSquared = serviceVariance * serviceRate * serviceRate;
+
+            double averageQueueLength = lqMMc * (caSquared + csSquared) / 2;
+            double averageWaitingTime = averageQueueLength / arrivalRate;
+            double averageSystemTime = averageWaitingTime + 1 / serviceRate;
+            double averageSystemLength = averageQueueLength + offeredLoad;
+
+            EnsureFinite(utilization, probabilityZero, probabilityWait,
+                averageQueueLength, averageWaitingTime,
+                averageSystemLength, averageSystemTime);
+
+            return new MultiServerResult
+            {
+                Servers = servers,
+                ArrivalRate = arrivalRate,
+                ServiceRate = serviceRate,
+                ArrivalVariance = arrivalVariance,
+                ServiceVariance = serviceVariance,
+                OfferedLoad = offeredLoad,
+                Utilization = utilization,
+                ProbabilityZero = probabilityZero,
+                ProbabilityWait = probabilityWait,
+                Ca = Math.Sqrt(caSquared),
+                Cs = Math.Sqrt(csSquared),
+                AverageQueueLength = averageQueueLength,
+                AverageWaitingTime = averageWaitingTime,
+                AverageSystemLength = averageSystemLength,
+                AverageSystemTime = averageSystemTime
+            };
+        }
     }
 
 
@@ -269,5 +400,27 @@ namespace QueuingModelCalculator
         public double AverageQueueLength { get; set; }
         public double AverageSystemTime { get; set; }
         public double AverageSystemLength { get; set; }
+    }
+
+
+    // Shared by M/M/c, M/G/c and G/G/c.
+    // Utilization is per server: ρ = λ / (cμ).
+    public class MultiServerResult
+    {
+        public int Servers { get; set; }
+        public double ArrivalRate { get; set; }
+        public double ServiceRate { get; set; }
+        public double ArrivalVariance { get; set; }
+        public double ServiceVariance { get; set; }
+        public double OfferedLoad { get; set; }
+        public double Utilization { get; set; }
+        public double ProbabilityZero { get; set; }
+        public double ProbabilityWait { get; set; }
+        public double Ca { get; set; }
+        public double Cs { get; set; }
+        public double AverageQueueLength { get; set; }
+        public double AverageWaitingTime { get; set; }
+        public double AverageSystemLength { get; set; }
+        public double AverageSystemTime { get; set; }
     }
 }

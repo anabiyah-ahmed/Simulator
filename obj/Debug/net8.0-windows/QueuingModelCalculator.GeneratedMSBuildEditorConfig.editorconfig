@@ -14,6 +14,6 @@ build_property.PlatformNeutralAssembly =
 build_property.EnforceExtendedAnalyzerRules = 
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property.RootNamespace = QueuingModelCalculator
-build_property.ProjectDir = C:\Users\anabi\Downloads\SimulatorV2\Simulator\
+build_property.ProjectDir = D:\Semester 6\Simulator\Simulator\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 

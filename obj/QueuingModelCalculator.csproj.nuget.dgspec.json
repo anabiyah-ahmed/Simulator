@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\anabi\\Downloads\\SimulatorV2\\Simulator\\QueuingModelCalculator.csproj": {}
+    "D:\\Semester 6\\Simulator\\Simulator\\QueuingModelCalculator.csproj": {}
   },
   "projects": {
-    "C:\\Users\\anabi\\Downloads\\SimulatorV2\\Simulator\\QueuingModelCalculator.csproj": {
+    "D:\\Semester 6\\Simulator\\Simulator\\QueuingModelCalculator.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\anabi\\Downloads\\SimulatorV2\\Simulator\\QueuingModelCalculator.csproj",
+        "projectUniqueName": "D:\\Semester 6\\Simulator\\Simulator\\QueuingModelCalculator.csproj",
         "projectName": "QueuingModelCalculator",
-        "projectPath": "C:\\Users\\anabi\\Downloads\\SimulatorV2\\Simulator\\QueuingModelCalculator.csproj",
-        "packagesPath": "C:\\Users\\anabi\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\anabi\\Downloads\\SimulatorV2\\Simulator\\obj\\",
+        "projectPath": "D:\\Semester 6\\Simulator\\Simulator\\QueuingModelCalculator.csproj",
+        "packagesPath": "C:\\Users\\lenovo\\.nuget\\packages\\",
+        "outputPath": "D:\\Semester 6\\Simulator\\Simulator\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\anabi\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\lenovo\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0-windows"
@@ -61,7 +61,7 @@
               "privateAssets": "none"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.426/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.424/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

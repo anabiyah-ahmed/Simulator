@@ -7,8 +7,16 @@ namespace QueuingModelCalculator;
 
 public sealed class MainForm : Form
 {
-    private readonly ComboBox model = DistributionInputControl.Choice("M/M/1", "M/G/1", "G/G/1");
+    // Model indexes: 0 M/M/1, 1 M/G/1, 2 G/G/1, 3 M/M/c, 4 M/G/c, 5 G/G/c
+    private readonly ComboBox model = DistributionInputControl.Choice("M/M/1", "M/G/1", "G/G/1", "M/M/c", "M/G/c", "G/G/c");
     private readonly ComboBox outputUnit = DistributionInputControl.Choice("Second", "Minute", "Hour");
+    private readonly NumericUpDown servers = new() { Minimum = 1, Maximum = QueueCalculations.MaxServers, Value = 2, Dock = DockStyle.Fill };
+    private readonly Label serversLabel = new() { Text = "Number of servers (c)", AutoSize = true, Margin = new Padding(3, 0, 3, 6), Visible = false };
+    private readonly TableLayoutPanel choices = new()
+    {
+        Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, RowCount = 2,
+        Margin = new Padding(0, 0, 0, 12)
+    };
     private readonly FlowLayoutPanel inputs = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
     private readonly DataGridView results = new PassiveResultsGrid() { Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = Color.White, BorderStyle = BorderStyle.None };
     private readonly Label status = new() { Dock = DockStyle.Fill, Text = "Waiting for calculation", AutoSize = true, ForeColor = Color.DimGray };
@@ -28,18 +36,19 @@ public sealed class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.Controls.Add(new Label { Text = "Queuing Model Calculator", AutoSize = true, Margin = new Padding(0, 0, 0, 12), Dock = DockStyle.Fill, Font = new Font("Segoe UI", 24, FontStyle.Bold), ForeColor = primary }, 0, 0);
-        var choices = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 2,
-            Margin = new Padding(0, 0, 0, 12)
-        };
+
+        // Third column holds the server count; it collapses to zero width for single-server models.
         choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 0));
         choices.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         choices.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         choices.Controls.Add(new Label { Text = "Queuing model", AutoSize = true, Margin = new Padding(3, 0, 3, 6) }, 0, 0);
         choices.Controls.Add(new Label { Text = "Results time unit", AutoSize = true, Margin = new Padding(3, 0, 3, 6) }, 1, 0);
+        choices.Controls.Add(serversLabel, 2, 0);
         choices.Controls.Add(model, 0, 1); choices.Controls.Add(outputUnit, 1, 1);
+        servers.Visible = false;
+        choices.Controls.Add(servers, 2, 1);
         root.Controls.Add(choices, 0, 1);
         var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45)); body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
@@ -109,6 +118,7 @@ UpdateRoundedCorners();
         outputUnit.SelectedIndex = 1;
         model.SelectedIndexChanged += (_, _) => BuildInputs();
         outputUnit.SelectedIndexChanged += (_, _) => InvalidateResults();
+        servers.ValueChanged += (_, _) => InvalidateResults();
         inputs.SizeChanged += (_, _) => ResizeInputs(); BuildInputs();
     }
 
@@ -122,8 +132,20 @@ UpdateRoundedCorners();
     {
         inputs.SuspendLayout();
         while (inputs.Controls.Count > 0) { var control = inputs.Controls[0]; inputs.Controls.Remove(control); control.Dispose(); }
-        arrival = new DistributionInputControl("Arrival — time between customers", model.SelectedIndex == 2, isArrival: true);
-        service = new DistributionInputControl("Service — time per customer", model.SelectedIndex >= 1);
+
+        int m = model.SelectedIndex;
+        bool multi = m >= 3;
+        bool generalArrival = m == 2 || m == 5;                       // G/G/1, G/G/c
+        bool generalService = m == 1 || m == 2 || m == 4 || m == 5;   // everything except M/M/*
+
+        // Show the server count only for multi-server models.
+        serversLabel.Visible = servers.Visible = multi;
+        choices.ColumnStyles[0].Width = multi ? 40 : 50;
+        choices.ColumnStyles[1].Width = multi ? 30 : 50;
+        choices.ColumnStyles[2].Width = multi ? 30 : 0;
+
+        arrival = new DistributionInputControl("Arrival — time between customers", generalArrival, isArrival: true);
+        service = new DistributionInputControl("Service — time per customer", generalService);
         arrival.InputChanged += (_, _) => InvalidateResults(); service.InputChanged += (_, _) => InvalidateResults();
         inputs.Controls.Add(arrival); inputs.Controls.Add(service); ResizeInputs(); inputs.ResumeLayout(true); InvalidateResults();
     }
@@ -142,6 +164,7 @@ UpdateRoundedCorners();
             double factor = DistributionCalculations.SecondsPerUnit((TimeUnit)outputUnit.SelectedIndex);
             string time = outputUnit.Text.ToLowerInvariant();
             double rho, lq, wq, l, w;
+            string rhoName = "Utilization ρ";
             if (model.SelectedIndex == 0)
             {
                 var r = QueueCalculations.CalculateMM1(a.Rate, s.Rate);
@@ -154,26 +177,40 @@ UpdateRoundedCorners();
                 (rho, lq, wq, l, w) = (r.Utilization, r.AverageQueueLength, r.AverageWaitingTime, r.AverageSystemLength, r.AverageSystemTime);
                 Add("P₀", 1 - rho);
             }
-            else
+            else if (model.SelectedIndex == 2)
             {
                 var r = QueueCalculations.CalculateGG1(a.Rate, s.Rate, a.Variance, s.Variance);
                 (rho, lq, wq, l, w) = (r.Utilization, r.AverageQueueLength, r.AverageWaitingTime, r.AverageSystemLength, r.AverageSystemTime);
                 Add("Arrival CV (Ca)", r.Ca); Add("Service CV (Cs)", r.Cs);
             }
-            void Moments(string name, DistributionMoments m, DistributionKind kind)
+            else
             {
-                bool isArrival = name == "Arrival";
-                Add(name + (isArrival ? " mean E[A]" : " mean E[S]"), m.Mean / factor, time);
-                Add(name + (isArrival ? " rate λ" : " rate μ"), m.Rate * factor, "customers/" + time);
-                Add(name + (isArrival ? " variance σₐ² (derived)" : " variance σₛ² (derived)"), m.Variance / factor / factor, time + "²");
-                if (kind == DistributionKind.Gamma) Add(name + " Gamma scale θ", m.Variance / m.Mean / factor, time);
+                // Multi-server: M/M/c (exact), M/G/c and G/G/c (Allen-Cunneen approximation)
+                int c = (int)servers.Value;
+                MultiServerResult r = model.SelectedIndex switch
+                {
+                    3 => QueueCalculations.CalculateMMC(c, a.Rate, s.Rate),
+                    4 => QueueCalculations.CalculateMGC(c, a.Rate, s.Mean, s.Variance),
+                    _ => QueueCalculations.CalculateGGC(c, a.Rate, s.Rate, a.Variance, s.Variance)
+                };
+                (rho, lq, wq, l, w) = (r.Utilization, r.AverageQueueLength, r.AverageWaitingTime, r.AverageSystemLength, r.AverageSystemTime);
+                rhoName = "Server utilization ρ";
+                bool exact = model.SelectedIndex == 3;
+                string basis = exact ? "" : " (M/M/c base)";
+                Add("Number of servers c", c);
+                Add("Offered load a = λ/μ", r.OfferedLoad, "erlangs");
+                Add("P₀" + basis, r.ProbabilityZero);
+                Add("P(wait) — Erlang C" + basis, r.ProbabilityWait);
+                if (!exact) { Add("Arrival CV (Ca)", r.Ca); Add("Service CV (Cs)", r.Cs); }
             }
-            Moments("Arrival", a, arrival.Kind); Moments("Service", s, service.Kind);
-            Add("Utilization ρ", rho); Add("Utilization ρ (%)", rho * 100, "%");
+
+            Add(rhoName, rho); Add(rhoName + " (%)", rho * 100, "%");
             Add("Lq — mean customers waiting", lq, "customers"); Add("Wq — mean waiting time", wq / factor, time);
             Add("L — mean customers in system", l, "customers"); Add("W — mean time in system", w / factor, time);
             bool normal = arrival.Kind == DistributionKind.Normal || service.Kind == DistributionKind.Normal;
             status.Text = "Stable (ρ < 1)." + (model.SelectedIndex == 2 ? " G/G/1: Kingman approximation." : "")
+                + (model.SelectedIndex == 3 ? " M/M/c: exact." : "")
+                + (model.SelectedIndex >= 4 ? " " + model.Text + ": G/G/c (Allen–Cunneen) approximation." : "")
                 + (normal ? " Normal inputs use moments only; negative-time support means these results are an approximation." : "");
             results.ClearSelection(); results.CurrentCell = null;
             status.ForeColor = normal ? Color.DarkGoldenrod : Color.DarkGreen;

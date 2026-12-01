@@ -12,3 +12,18 @@ C:\Users\anabi\Downloads\SimulatorV2\Simulator\obj\Debug\net8.0-windows\refint\Q
 C:\Users\anabi\Downloads\SimulatorV2\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.pdb
 C:\Users\anabi\Downloads\SimulatorV2\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.genruntimeconfig.cache
 C:\Users\anabi\Downloads\SimulatorV2\Simulator\obj\Debug\net8.0-windows\ref\QueuingModelCalculator.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\QueuingModelCalculator.exe
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\QueuingModelCalculator.deps.json
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\QueuingModelCalculator.runtimeconfig.json
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\QueuingModelCalculator.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\QueuingModelCalculator.pdb
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.GeneratedMSBuildEditorConfig.editorconfig
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.AssemblyInfoInputs.cache
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.AssemblyInfo.cs
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.csproj.CoreCompileInputs.cache
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.sourcelink.json
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.dll
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\refint\QueuingModelCalculator.dll
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.pdb
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.genruntimeconfig.cache
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\ref\QueuingModelCalculator.dll
