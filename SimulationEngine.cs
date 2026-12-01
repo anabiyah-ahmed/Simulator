@@ -32,7 +32,9 @@ public static class SimulationEngine
         int n;
         if (settings.Arrival.IsPoisson)
         {
-            lookup = RandomVariateGenerator.BuildPoissonLookup(settings.Arrival.Mean);
+            // lookup = RandomVariateGenerator.BuildPoissonLookup(settings.Arrival.Mean);
+            // Poisson lookup parameter: Mean option => 1/value, Rate option => value
+lookup = RandomVariateGenerator.BuildPoissonLookup(1.0 / settings.Arrival.Mean);
             n = settings.Type == SimulationType.Cumulative ? lookup.Count : settings.CustomerCount;
         }
         else
