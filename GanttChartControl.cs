@@ -13,10 +13,18 @@ namespace QueuingModelCalculator;
 // wheel to zoom in or out, and hover a bar to see its customer and times.
 public sealed class GanttChartControl : Panel
 {
-    private const int Gutter = 84;
-    private const int AxisHeight = 30;
-    private const int RowHeight = 40;
-    private const int LegendHeight = 30;
+    // Sizes follow the font height and display scaling, so text is never squeezed.
+    private int Dp(int pixels) => (int)Math.Round(pixels * DeviceDpi / 96.0);
+    private int gutterWidth;                               // cached: measuring text is slow
+    private int Gutter => gutterWidth > 0 ? gutterWidth                  // server name column
+        : gutterWidth = TextRenderer.MeasureText("Server 000", Font).Width + Dp(24);
+    private int AxisHeight => Font.Height + Dp(16);        // time axis band
+    private int BarHeight => Font.Height + Dp(12);
+    private int RowSpacing => Dp(18);                      // empty space between two server bars
+    private int RowPitch => BarHeight + RowSpacing;        // distance from one bar to the next
+    private int LegendHeight => Font.Height + Dp(16);
+    private int RowsTop => AxisHeight + RowSpacing;        // top of the first bar (before scrolling)
+
     private const int MaxContentWidth = 30000;      // keeps the scroll range safe for huge runs
 
     private static readonly Color[] PriorityColors =
@@ -54,6 +62,7 @@ public sealed class GanttChartControl : Panel
     public void SetData(SimulationResult data)
     {
         result = data;
+        gutterWidth = 0;
         servers = data.Settings.Servers;
         priorityColors = data.Settings.Discipline == QueueDiscipline.Priority;
         byServer = new List<GanttSegment>[servers];
@@ -101,7 +110,7 @@ public sealed class GanttChartControl : Panel
     {
         if (result == null) { AutoScrollMinSize = Size.Empty; return; }
         int width = (int)Math.Ceiling(Gutter + span * scale + 24);
-        int height = AxisHeight + servers * RowHeight + LegendHeight + 8;
+        int height = RowsTop + servers * RowPitch + LegendHeight;
         AutoScrollMinSize = new Size(width, height);
     }
 
@@ -122,6 +131,18 @@ public sealed class GanttChartControl : Panel
     protected override void OnResize(EventArgs eventargs)
     {
         base.OnResize(eventargs);
+        if (result != null)
+        {
+            ComputeScales();
+            UpdateScroll();
+        }
+        Invalidate();
+    }
+
+    protected override void OnFontChanged(EventArgs e)
+    {
+        base.OnFontChanged(e);
+        gutterWidth = 0;                                   // measure again with the new font
         if (result != null)
         {
             ComputeScales();
@@ -171,8 +192,10 @@ public sealed class GanttChartControl : Panel
     private string HitText(Point p)
     {
         if (p.X < Gutter || p.Y < AxisHeight || p.Y > ClientSize.Height - LegendHeight) return "";
-        int row = (p.Y - AxisHeight - AutoScrollPosition.Y) / RowHeight;
-        if (row < 0 || row >= servers) return "";
+        int offsetY = p.Y - RowsTop - AutoScrollPosition.Y;
+        if (offsetY < 0) return "";                            // space above the first bar
+        int row = offsetY / RowPitch;
+        if (row >= servers || offsetY % RowPitch >= BarHeight) return "";   // space between bars
         double time = (p.X - Gutter - AutoScrollPosition.X) / scale;
         foreach (var s in byServer[row])
         {
@@ -217,10 +240,10 @@ public sealed class GanttChartControl : Panel
 
         for (int r = 0; r < servers; r++)
         {
-            int y = AxisHeight + r * RowHeight + oy;
-            if (y + RowHeight < AxisHeight || y > height) continue;
+            int y = RowsTop + r * RowPitch + oy - RowSpacing / 2;   // stripe is centered on the bar
+            if (y + RowPitch < AxisHeight || y > height) continue;
             using var stripe = new SolidBrush(r % 2 == 0 ? Color.FromArgb(247, 249, 252) : Color.White);
-            g.FillRectangle(stripe, Gutter, y, width - Gutter, RowHeight);
+            g.FillRectangle(stripe, Gutter, y, width - Gutter, RowPitch);
         }
 
         using (var gridPen = new Pen(Color.FromArgb(225, 230, 236)))
@@ -242,9 +265,9 @@ public sealed class GanttChartControl : Panel
                 int x2 = Gutter + (int)Math.Round(seg.End * scale) + ox;
                 if (x2 < Gutter || x1 > width) continue;
 
-                int y = AxisHeight + (seg.Server - 1) * RowHeight + oy + 5;
-                if (y + RowHeight > height + RowHeight || y < AxisHeight - RowHeight) continue;
-                var rect = new Rectangle(x1, y, Math.Max(1, x2 - x1), RowHeight - 10);
+                int y = RowsTop + (seg.Server - 1) * RowPitch + oy;
+                if (y > height || y + BarHeight < AxisHeight) continue;
+                var rect = new Rectangle(x1, y, Math.Max(1, x2 - x1), BarHeight);
 
                 int index = priorityColors ? Math.Clamp(seg.Priority, 1, 3) - 1 : (seg.CustomerId - 1) % CyclePalette.Length;
                 g.FillRectangle(brushes[index], rect);
@@ -274,9 +297,9 @@ public sealed class GanttChartControl : Panel
             {
                 int x = Gutter + (int)Math.Round(t * scale) + ox;
                 if (x > width) break;
-                if (x < Gutter - 60) continue;
-                g.DrawLine(tickPen, x, AxisHeight - 6, x, AxisHeight);
-                TextRenderer.DrawText(g, ChartMath.FormatTick(t, gridStep), Font, new Point(x + 3, 6), headerText,
+                if (x < Gutter - Dp(60)) continue;
+                g.DrawLine(tickPen, x, AxisHeight - Dp(6), x, AxisHeight);
+                TextRenderer.DrawText(g, ChartMath.FormatTick(t, gridStep), Font, new Point(x + Dp(4), (AxisHeight - Font.Height) / 2), headerText,
                     TextFormatFlags.NoPadding);
             }
         }
@@ -287,15 +310,15 @@ public sealed class GanttChartControl : Panel
         g.FillRectangle(Brushes.White, 0, AxisHeight, Gutter, height - AxisHeight);
         for (int r = 0; r < servers; r++)
         {
-            int y = AxisHeight + r * RowHeight + oy;
-            if (y + RowHeight < AxisHeight || y > height) continue;
-            TextRenderer.DrawText(g, $"Server {r + 1}", Font, new Rectangle(0, y, Gutter - 6, RowHeight),
+            int y = RowsTop + r * RowPitch + oy;                  // level with the bar
+            if (y + BarHeight < AxisHeight || y > height) continue;
+            TextRenderer.DrawText(g, $"Server {r + 1}", Font, new Rectangle(0, y, Gutter - Dp(10), BarHeight),
                 Color.FromArgb(45, 52, 60), TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }
         g.ResetClip();
         using (var band = new SolidBrush(headerColor))
             g.FillRectangle(band, 0, 0, Gutter, AxisHeight);
-        TextRenderer.DrawText(g, "Server", Font, new Rectangle(0, 0, Gutter - 6, AxisHeight), headerText,
+        TextRenderer.DrawText(g, "Server", Font, new Rectangle(0, 0, Gutter - Dp(10), AxisHeight), headerText,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         using (var separator = new Pen(Color.FromArgb(190, 198, 206)))
             g.DrawLine(separator, Gutter - 1, AxisHeight, Gutter - 1, height);
@@ -306,30 +329,32 @@ public sealed class GanttChartControl : Panel
         using (var topLine = new Pen(Color.FromArgb(225, 230, 236)))
             g.DrawLine(topLine, 0, legendTop, width, legendTop);
 
-        int lx = 10;
+        int textY = legendTop + (LegendHeight - Font.Height) / 2;
+        int swatchSize = Dp(14);
+        int lx = Dp(10);
         if (priorityColors)
         {
             string[] names = { "Priority 1 (highest)", "Priority 2", "Priority 3 (lowest)" };
             for (int i = 0; i < 3; i++)
             {
                 using var swatch = new SolidBrush(PriorityColors[i]);
-                g.FillRectangle(swatch, lx, legendTop + 8, 14, 14);
-                lx += 20;
-                TextRenderer.DrawText(g, names[i], Font, new Point(lx, legendTop + 6), Color.FromArgb(45, 52, 60),
+                g.FillRectangle(swatch, lx, legendTop + (LegendHeight - swatchSize) / 2, swatchSize, swatchSize);
+                lx += swatchSize + Dp(6);
+                TextRenderer.DrawText(g, names[i], Font, new Point(lx, textY), Color.FromArgb(45, 52, 60),
                     TextFormatFlags.NoPadding);
-                lx += TextRenderer.MeasureText(g, names[i], Font).Width + 18;
+                lx += TextRenderer.MeasureText(g, names[i], Font).Width + Dp(18);
             }
         }
         else
         {
-            TextRenderer.DrawText(g, "Bar colors cycle by customer", Font, new Point(lx, legendTop + 6),
+            TextRenderer.DrawText(g, "Bar colors cycle by customer", Font, new Point(lx, textY),
                 Color.FromArgb(45, 52, 60), TextFormatFlags.NoPadding);
-            lx += TextRenderer.MeasureText(g, "Bar colors cycle by customer", Font).Width + 18;
+            lx += TextRenderer.MeasureText(g, "Bar colors cycle by customer", Font).Width + Dp(18);
         }
         string hint = $"Number on a bar = customer ID  |  time in {result.Settings.Unit.ToString().ToLowerInvariant()}s  |  Ctrl + mouse wheel to zoom";
         Size hintSize = TextRenderer.MeasureText(g, hint, Font);
-        if (lx + hintSize.Width + 10 < width)
-            TextRenderer.DrawText(g, hint, Font, new Point(width - hintSize.Width - 10, legendTop + 6), Color.DimGray,
+        if (lx + hintSize.Width + Dp(10) < width)
+            TextRenderer.DrawText(g, hint, Font, new Point(width - hintSize.Width - Dp(10), textY), Color.DimGray,
                 TextFormatFlags.NoPadding);
     }
 }

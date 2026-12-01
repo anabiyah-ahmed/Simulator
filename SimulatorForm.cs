@@ -397,7 +397,7 @@ public sealed class SimulatorForm : Form
             lines.Add(new ChartSeries { Name = "Total (sum of servers)", Color = Color.Black, Dashed = true, Points = total });
         utilizationChart.Title = "Server utilization vs. time";
         utilizationChart.XLabel = $"Time ({unit})";
-        utilizationChart.YLabel = "Utilization (busy time / total service time)";
+        utilizationChart.YLabel = "Utilization";
         utilizationChart.IntegerYTicks = false;
         utilizationChart.YMaxFixed = 1.0;
         utilizationChart.YFormat = v => (v * 100).ToString("0", CultureInfo.CurrentCulture) + "%";
