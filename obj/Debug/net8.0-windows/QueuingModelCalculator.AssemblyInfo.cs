@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("QueuingModelCalculator")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+bb721c188b3a086147302d881a014ecd33e32601")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ffab2090ff5de343c33e9721032ab44c9aa23c34")]
 [assembly: System.Reflection.AssemblyProductAttribute("QueuingModelCalculator")]
 [assembly: System.Reflection.AssemblyTitleAttribute("QueuingModelCalculator")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

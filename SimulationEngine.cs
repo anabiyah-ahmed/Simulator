@@ -259,11 +259,11 @@ lookup = RandomVariateGenerator.BuildPoissonLookup(1.0 / settings.Arrival.Mean);
                 DistributionCalculations.Positive(spec.Mean, who + " mean time");
                 break;
             case DistributionKind.Gamma:
-                DistributionCalculations.Positive(spec.Mean, who + " mean time");
-                if (!double.IsFinite(spec.Shape) || spec.Shape < 1 || spec.Shape > 1000
-                    || spec.Shape != Math.Floor(spec.Shape))
-                    throw new ArgumentException("Gamma shape k must be a whole number between 1 and 1000.");
-                break;
+    DistributionCalculations.Positive(spec.Mean, who + " mean time");
+    if (!double.IsFinite(spec.Shape) || spec.Shape <= 0 || spec.Shape > 1000)
+        throw new ArgumentException(
+            "Gamma shape k must be greater than 0 and at most 1000.");
+    break;
             case DistributionKind.Normal:
                 DistributionCalculations.Positive(spec.Mean, who + " mean time");
                 DistributionCalculations.NonNegative(spec.StdDev, who + " standard deviation");

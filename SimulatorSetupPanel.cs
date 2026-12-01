@@ -338,7 +338,7 @@ public sealed class SimulatorSetupPanel : UserControl
             parameterField.Visible = name is "Gamma" or "Uniform" or "Normal";
             parameterField.Label.Text = name switch
             {
-                "Gamma" => "Shape k (whole number)",
+                "Gamma" => "Shape k (> 0)",
                 "Uniform" => $"Maximum ({time})",
                 "Normal" => $"Std. deviation σ ({time})",
                 _ => ""
@@ -376,11 +376,12 @@ public sealed class SimulatorSetupPanel : UserControl
                 case "Gamma":
                 {
                     double k = Read(parameter, $"{who} gamma shape k");
-                    if (k < 1 || k > 1000 || k != Math.Floor(k))
-                    {
-                        parameter.Focus();
-                        throw new ArgumentException("Gamma shape k must be a whole number between 1 and 1000.");
-                    }
+                    if (k <= 0 || k > 1000)
+{
+    parameter.Focus();
+    throw new ArgumentException(
+        "Gamma shape k must be greater than 0 and at most 1000.");
+}
                     return new DistributionSpec(DistributionKind.Gamma, Mean: mean, Shape: k);
                 }
                 case "Normal":

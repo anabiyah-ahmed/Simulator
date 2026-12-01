@@ -73,6 +73,53 @@ public sealed class RandomVariateGenerator
     public double NextInterarrival(DistributionSpec spec) =>
         Math.Round(NextTime(spec), MidpointRounding.AwayFromZero);
 
+
+
+
+
+
+private double SampleGamma(double shape)
+{
+    // For shape values below 1, use the Gamma(shape + 1) transformation.
+    if (shape < 1.0)
+    {
+        double gamma = SampleGamma(shape + 1.0);
+        return gamma * Math.Pow(NextR(), 1.0 / shape);
+    }
+
+    // Marsaglia-Tsang algorithm for shape >= 1.
+    double d = shape - 1.0 / 3.0;
+    double c = 1.0 / Math.Sqrt(9.0 * d);
+
+    while (true)
+    {
+        double z = Math.Sqrt(-2.0 * Math.Log(NextR()))
+                   * Math.Cos(2.0 * Math.PI * rng.NextDouble());
+
+        double v = 1.0 + c * z;
+
+        if (v <= 0)
+            continue;
+
+        v = v * v * v;
+
+        double u = NextR();
+
+        if (u < 1.0 - 0.0331 * z * z * z * z)
+            return d * v;
+
+        if (Math.Log(u) < 0.5 * z * z + d * (1.0 - v + Math.Log(v)))
+            return d * v;
+    }
+}
+
+
+
+
+
+
+
+
     private double Raw(DistributionSpec spec)
     {
         switch (spec.Kind)
@@ -84,15 +131,12 @@ public sealed class RandomVariateGenerator
                 return spec.Minimum + (spec.Maximum - spec.Minimum) * NextR();
 
             case DistributionKind.Gamma:
-            {
-                int k = (int)Math.Round(spec.Shape);
-                double theta = spec.Mean / k;
-                // ln(R1 * R2 * ... * Rk) written as a sum of logs: same value, but a
-                // long product of numbers below 1 could underflow to zero.
-                double sumOfLogs = 0;
-                for (int i = 0; i < k; i++) sumOfLogs += Math.Log(NextR());
-                return -theta * sumOfLogs;
-            }
+{
+    double shape = spec.Shape;
+    double scale = spec.Mean / shape;
+
+    return scale * SampleGamma(shape);
+}
 
             case DistributionKind.Normal:
             {
