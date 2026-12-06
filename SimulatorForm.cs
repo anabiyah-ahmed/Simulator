@@ -47,6 +47,10 @@ public sealed class SimulatorForm : Form
     };
 
     private List<SimCustomer> shownCustomers = new();
+    
+    private SimulationResult? lastResult;
+    private SimulationMeasures? lastMeasures;
+    private Button exportButton = null!;
 
     public SimulatorForm()
     {
@@ -97,10 +101,28 @@ public sealed class SimulatorForm : Form
         body.Controls.Add(left, 0, 0);
 
         // right: four result tabs + status line
-        var right = new GroupBox { Text = "Simulation Results", Dock = DockStyle.Fill, Padding = new Padding(12), BackColor = Color.White };
-        var rightLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        var right = new GroupBox { Text = "", Dock = DockStyle.Fill, Padding = new Padding(12), BackColor = Color.White };
+        var rightLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));          // heading + export button
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));      // tabs
+        rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));      // status line
+
+        var resultsHeader = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1 };
+        resultsHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        resultsHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        resultsHeader.Controls.Add(new Label
+        {
+            Text = "Simulation Results", AutoSize = true, Anchor = AnchorStyles.Left,
+            Font = new Font("Segoe UI", 12, FontStyle.Bold), ForeColor = primary
+        }, 0, 0);
+        var exportPanel = new FlowLayoutPanel
+        {
+            AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = new Padding(0)
+        };
+        AddButton(exportPanel, "Export to Excel", ExportToExcel);
+        exportButton = (Button)exportPanel.Controls[0];
+        SetExportReady(false);
+        resultsHeader.Controls.Add(exportPanel, 1, 0);
 
         tablePanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         tablePanel.RowStyles.Add(new RowStyle(SizeType.Percent, 0));
@@ -120,8 +142,9 @@ public sealed class SimulatorForm : Form
         AddTab("Gantt Chart", gantt);
         AddTab("Performance Graphs", graphs);
 
-        rightLayout.Controls.Add(tabs, 0, 0);
-        rightLayout.Controls.Add(status, 0, 1);
+        rightLayout.Controls.Add(resultsHeader, 0, 0);
+        rightLayout.Controls.Add(tabs, 0, 1);
+        rightLayout.Controls.Add(status, 0, 2);
         right.Controls.Add(rightLayout);
         body.Controls.Add(right, 1, 0);
 
@@ -308,6 +331,10 @@ public sealed class SimulatorForm : Form
 
     private void ClearResults()
     {
+        lastResult = null;
+        lastMeasures = null;
+        if (exportButton != null) SetExportReady(false);
+
         shownCustomers = new List<SimCustomer>();
         tableGrid.RowCount = 0;
         lookupGrid.Rows.Clear();
@@ -333,6 +360,10 @@ public sealed class SimulatorForm : Form
 
     private void ShowResults(SimulationResult result, SimulationMeasures m)
     {
+        lastResult = result;
+        lastMeasures = m;
+        SetExportReady(true);
+
         SimulationSettings settings = result.Settings;
         string unit = settings.Unit.ToString().ToLowerInvariant();
         bool priority = settings.Discipline == QueueDiscipline.Priority;
@@ -462,6 +493,138 @@ public sealed class SimulatorForm : Form
             grid.CurrentCell = null;
         }
     }
+
+// The button stays enabled (a disabled button always draws its text in black/gray).
+// Before a simulation is run it is shown in a lighter blue instead; the text is always white.
+private void SetExportReady(bool ready)
+{
+    exportButton.BackColor = ready ? primary : Color.FromArgb(143, 166, 190);
+    exportButton.ForeColor = Color.White;
+    exportButton.Cursor = ready ? Cursors.Hand : Cursors.Default;
+}
+
+// ---------------------------------------------------------------
+// Export to Excel
+// ---------------------------------------------------------------
+private void ExportToExcel()
+{
+    if (lastResult == null || lastMeasures == null)
+    {
+        MessageBox.Show(this, "Run a simulation first, then export the results.", "Export to Excel",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return;
+    }
+
+    using var dialog = new SaveFileDialog
+    {
+        Title = "Export simulation to Excel",
+        Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+        FileName = $"Simulation_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx",
+        OverwritePrompt = true
+    };
+    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+    try
+    {
+        Cursor = Cursors.WaitCursor;
+        SimulationResult result = lastResult;
+        string unit = result.Settings.Unit.ToString().ToLowerInvariant();
+
+        using var ganttExport = new GanttChartControl();
+        ganttExport.SetData(result);
+        using Bitmap ganttImage = RenderControl(ganttExport, 1300, Math.Max(360, 90 + 44 * result.Settings.Servers));
+
+        using LineChartControl queueExport = BuildQueueChartForExport(result, unit);
+        using Bitmap queueImage = RenderControl(queueExport, 1300, 420);
+
+        using LineChartControl utilizationExport = BuildUtilizationChartForExport(result, unit);
+        using Bitmap utilizationImage = RenderControl(utilizationExport, 1300, 420);
+
+        ExcelExporter.Export(dialog.FileName, result, lastMeasures, ganttImage, queueImage, utilizationImage);
+
+        MessageBox.Show(this, "The simulation was exported successfully.", "Export to Excel",
+            MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+    catch (IOException)
+    {
+        MessageBox.Show(this, "The file could not be written. If it is open in Excel, close it and try again.",
+            "Export to Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+    catch (Exception ex)
+    {
+        MessageBox.Show(this, ex.Message, "Export to Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
+    finally
+    {
+        Cursor = Cursors.Default;
+    }
+}
+
+// Draws a control off-screen at the given size (fresh copies are used, so the tabs on screen
+// do not need to be visible and the on-screen charts are not disturbed).
+private Bitmap RenderControl(Control control, int width, int height)
+{
+    control.Dock = DockStyle.None;
+    control.Font = Font;
+    control.Size = new Size(width, height);
+    _ = control.Handle;                      // make sure the window handle exists
+    control.PerformLayout();
+
+    var bitmap = new Bitmap(width, height);
+    using (var g = Graphics.FromImage(bitmap)) g.Clear(Color.White);
+    control.DrawToBitmap(bitmap, new Rectangle(0, 0, width, height));
+    return bitmap;
+}
+
+// Same settings as the on-screen charts in ShowResults.
+private LineChartControl BuildQueueChartForExport(SimulationResult result, string unit)
+{
+    var chart = new LineChartControl
+    {
+        Title = "Queue length vs. time",
+        XLabel = $"Time ({unit})",
+        YLabel = "Customers waiting",
+        IntegerYTicks = true,
+        YMaxFixed = null,
+        YFormat = null
+    };
+    chart.SetSeries(new[]
+    {
+        new ChartSeries
+        {
+            Name = "Queue length", Color = primary, Step = true,
+            Points = result.QueueSeries.Select(p => (X: p.Time, Y: (double)p.Length)).ToList()
+        }
+    });
+    return chart;
+}
+
+private LineChartControl BuildUtilizationChartForExport(SimulationResult result, string unit)
+{
+    var perServer = SimulationStatistics.BuildUtilizationSeries(result, out var total);
+    var lines = new List<ChartSeries>();
+    for (int s = 0; s < perServer.Length; s++)
+        lines.Add(new ChartSeries
+        {
+            Name = $"Server {s + 1}",
+            Color = ServerColors[s % ServerColors.Length],
+            Points = perServer[s]
+        });
+    if (perServer.Length > 1)
+        lines.Add(new ChartSeries { Name = "Total (sum of servers)", Color = Color.Black, Dashed = true, Points = total });
+
+    var chart = new LineChartControl
+    {
+        Title = "Server utilization vs. time",
+        XLabel = $"Time ({unit})",
+        YLabel = "Utilization",
+        IntegerYTicks = false,
+        YMaxFixed = 1.0,
+        YFormat = v => (v * 100).ToString("0", CultureInfo.CurrentCulture) + "%"
+    };
+    chart.SetSeries(lines);
+    return chart;
+}
 
     private void TableCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
     {

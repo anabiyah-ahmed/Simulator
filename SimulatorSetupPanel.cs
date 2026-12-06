@@ -290,9 +290,10 @@ public sealed class SimulatorSetupPanel : UserControl
             UpdateFields();
         }
 
-        // Arrivals with M use the Poisson lookup table.
-        public bool IsPoisson => isArrival && type.SelectedIndex == 0;
-
+        // Only M arrivals with the "Poisson" distribution use the Poisson lookup table.
+        // M arrivals with "Exponential" are treated like the G cases (clock / fixed customers).
+        public bool IsPoisson => isArrival && type.SelectedIndex == 0 && distribution.Text == "Poisson";
+        
         public void ClearText()
         {
             value.Clear();
@@ -307,8 +308,17 @@ public sealed class SimulatorSetupPanel : UserControl
                 distribution.Items.Clear();
                 if (type.SelectedIndex == 0)
                 {
-                    distribution.Items.Add(isArrival ? "Poisson" : "Exponential");
-                    distribution.Enabled = false;      // M fixes the distribution
+                    if (isArrival)
+                    {
+                        // M arrivals: Poisson (default) or Exponential
+                        distribution.Items.AddRange(new object[] { "Poisson", "Exponential" });
+                        distribution.Enabled = true;
+                    }
+                    else
+                    {
+                        distribution.Items.Add("Exponential");
+                        distribution.Enabled = false;  // M service is always Exponential
+                    }
                 }
                 else
                 {

@@ -42,3 +42,13 @@ D:\Simulator\Simulator\obj\Debug\net8.0-windows\refint\QueuingModelCalculator.dl
 D:\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.pdb
 D:\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.genruntimeconfig.cache
 D:\Simulator\Simulator\obj\Debug\net8.0-windows\ref\QueuingModelCalculator.dll
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingModelCalculator.csproj.AssemblyReference.cache
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\ClosedXML.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\ClosedXML.Parser.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\DocumentFormat.OpenXml.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\DocumentFormat.OpenXml.Framework.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\ExcelNumberFormat.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\RBush.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\SixLabors.Fonts.dll
+D:\Semester 6\Simulator\Simulator\bin\Debug\net8.0-windows\System.IO.Packaging.dll
+D:\Semester 6\Simulator\Simulator\obj\Debug\net8.0-windows\QueuingM.4D5E65D4.Up2Date

@@ -235,7 +235,7 @@ lookup = RandomVariateGenerator.BuildPoissonLookup(1.0 / settings.Arrival.Mean);
         if (s.Type == SimulationType.Clock)
         {
             if (s.Arrival.IsPoisson)
-                throw new ArgumentException("The simulation clock option is only available for G arrivals.");
+                throw new ArgumentException("The simulation clock option is not available for Poisson arrivals.");
             if (!double.IsFinite(s.ClockTime) || s.ClockTime <= 0 || s.ClockTime > MaxClockTime)
                 throw new ArgumentException($"Simulation clock time must be greater than 0 and at most {MaxClockTime}.");
         }
