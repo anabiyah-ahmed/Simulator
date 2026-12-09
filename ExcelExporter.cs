@@ -16,7 +16,8 @@ public static class ExcelExporter
     private readonly record struct P(double? Value);
 
     public static void Export(string path, SimulationResult result, SimulationMeasures m,
-        Bitmap gantt, Bitmap queueChart, Bitmap utilizationChart)
+        Bitmap gantt, Bitmap queueChart, Bitmap utilizationChart,
+        Bitmap turnaroundChart, Bitmap waitingChart, Bitmap responseChart, Bitmap interarrivalChart)
     {
         string unit = result.Settings.Unit.ToString().ToLowerInvariant();
         bool priority = result.Settings.Discipline == QueueDiscipline.Priority;
@@ -27,7 +28,8 @@ public static class ExcelExporter
             using var workbook = new XLWorkbook();
             WriteData(workbook.Worksheets.Add("Simulated Data"), result, unit, priority);
             WriteResults(workbook.Worksheets.Add("Results"), m, unit, priority,
-                gantt, queueChart, utilizationChart, keepAlive);
+                gantt, queueChart, utilizationChart,
+                turnaroundChart, waitingChart, responseChart, interarrivalChart, keepAlive);
             workbook.SaveAs(path);
         }
         finally
@@ -97,7 +99,9 @@ public static class ExcelExporter
     // Sheet 2: results (tables + pictures)
     // ---------------------------------------------------------------
     private static void WriteResults(IXLWorksheet ws, SimulationMeasures m, string unit, bool priority,
-        Bitmap gantt, Bitmap queueChart, Bitmap utilizationChart, List<MemoryStream> keepAlive)
+        Bitmap gantt, Bitmap queueChart, Bitmap utilizationChart,
+        Bitmap turnaroundChart, Bitmap waitingChart, Bitmap responseChart, Bitmap interarrivalChart,
+        List<MemoryStream> keepAlive)
     {
         ws.Cell(1, 1).Value = "Results";
         StyleTitle(ws.Cell(1, 1));
@@ -152,7 +156,14 @@ public static class ExcelExporter
         // ----- Performance graphs -----
         row = Heading(ws, row, "Performance Graphs");
         row = AddImage(ws, queueChart, row, keepAlive);
-        AddImage(ws, utilizationChart, row, keepAlive);
+        row = AddImage(ws, utilizationChart, row, keepAlive);
+
+        // ----- Customer graphs -----
+        row = Heading(ws, row, "Customer Graphs");
+        row = AddImage(ws, turnaroundChart, row, keepAlive);
+        row = AddImage(ws, waitingChart, row, keepAlive);
+        row = AddImage(ws, responseChart, row, keepAlive);
+        AddImage(ws, interarrivalChart, row, keepAlive);
 
         ws.Column(1).Width = 40;
         for (int i = 2; i <= 5; i++) ws.Column(i).Width = 24;

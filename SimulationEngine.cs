@@ -18,7 +18,7 @@ public static class SimulationEngine
 {
     public const int MaxCustomers = 10000;
     public const int MaxServers = 20;
-    public const double MaxClockTime = 100;      // largest simulation clock time T (in the chosen time unit)
+    public const double MaxClockTime = 1000;      // largest simulation clock time T (in the chosen time unit)
 
     public static SimulationResult Run(SimulationSettings settings)
     {

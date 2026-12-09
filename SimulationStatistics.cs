@@ -177,4 +177,18 @@ public static class SimulationStatistics
         total = totalSeries.Select(p => (p.Item1, p.Item2)).ToList();
         return series;
     }
+    // One bar per customer: X = customer number, Y = the chosen value from the simulation table
+// (waiting, response or interarrival time).
+public static List<(double X, double Y)> BuildCustomerBars(
+    SimulationResult result, Func<SimCustomer, double> measure)
+{
+    return result.Customers.Select(c => ((double)c.Id, measure(c))).ToList();
+}
+
+// Turnaround = waiting + service, so each bar is stacked: lower part = waiting time,
+// upper part = service time.
+public static List<(double X, double Lower, double Upper)> BuildTurnaroundBars(SimulationResult result)
+{
+    return result.Customers.Select(c => ((double)c.Id, c.Waiting, c.ServiceTime)).ToList();
+}
 }

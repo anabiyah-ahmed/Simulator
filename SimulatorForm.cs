@@ -22,7 +22,7 @@ public sealed class SimulatorForm : Form
     private readonly Color primary = Color.FromArgb(31, 78, 121);
 
     private readonly SimulatorSetupPanel setup = new() { Dock = DockStyle.Fill };
-    private readonly TabControl tabs = new() { Dock = DockStyle.Fill };
+    private readonly TabControl tabs = new() { Dock = DockStyle.Fill, Multiline = true };
 
     private readonly DataGridView tableGrid = CreateGrid();
     private readonly DataGridView lookupGrid = CreateGrid();
@@ -40,6 +40,10 @@ public sealed class SimulatorForm : Form
     private readonly GanttChartControl gantt = new() { Dock = DockStyle.Fill };
     private readonly LineChartControl queueChart = new() { Dock = DockStyle.Fill };
     private readonly LineChartControl utilizationChart = new() { Dock = DockStyle.Fill };
+    private readonly BarChartControl turnaroundChart = new() { Dock = DockStyle.Fill };
+    private readonly BarChartControl waitingChart = new() { Dock = DockStyle.Fill };
+    private readonly BarChartControl responseChart = new() { Dock = DockStyle.Fill };
+    private readonly BarChartControl interarrivalChart = new() { Dock = DockStyle.Fill };
     private readonly Label status = new()
     {
         Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
@@ -137,10 +141,30 @@ public sealed class SimulatorForm : Form
         graphs.Controls.Add(queueChart, 0, 0);
         graphs.Controls.Add(utilizationChart, 0, 1);
 
+        // Customer Graphs tab: four full-width graphs stacked vertically; the tab scrolls.
+const int customerChartHeight = 320;                 // about the same as the queue / utilization graphs
+var customerGraphs = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
+var customerLayout = new TableLayoutPanel
+{
+    Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+    ColumnCount = 1, BackColor = Color.White
+};
+customerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+var customerCharts = new[] { turnaroundChart, waitingChart, responseChart, interarrivalChart };
+foreach (var chart in customerCharts)
+{
+    customerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, customerChartHeight));
+    customerLayout.Controls.Add(chart, 0, customerLayout.RowStyles.Count - 1);
+    chart.MouseEnter += (_, _) => customerGraphs.Focus();      // so the mouse wheel scrolls the tab
+}
+customerGraphs.Controls.Add(customerLayout);
+customerGraphs.MouseEnter += (_, _) => customerGraphs.Focus();
+
         AddTab("Simulation Table", tablePanel);
         AddTab("Performance Measures", measuresPanel);
         AddTab("Gantt Chart", gantt);
         AddTab("Performance Graphs", graphs);
+        AddTab("Customer Graphs", customerGraphs);
 
         rightLayout.Controls.Add(resultsHeader, 0, 0);
         rightLayout.Controls.Add(tabs, 0, 1);
@@ -343,6 +367,10 @@ public sealed class SimulatorForm : Form
         gantt.Clear();
         queueChart.Clear();
         utilizationChart.Clear();
+        turnaroundChart.Clear();
+        waitingChart.Clear();
+        responseChart.Clear();
+        interarrivalChart.Clear();
         status.Text = "Waiting for simulation";
         status.ForeColor = Color.DimGray;
     }
@@ -433,7 +461,9 @@ public sealed class SimulatorForm : Form
         utilizationChart.YMaxFixed = 1.0;
         utilizationChart.YFormat = v => (v * 100).ToString("0", CultureInfo.CurrentCulture) + "%";
         utilizationChart.SetSeries(lines);
-
+        
+        FillCustomerCharts(turnaroundChart, waitingChart, responseChart, interarrivalChart, result, unit);
+        
         // ----- status line -----
         status.Text = $"Simulated {m.CustomerCount} customers on {m.Servers} server(s) with "
             + (priority ? "preemptive priority" : "FIFO") + " queueing. The last customer finished at "
@@ -503,6 +533,84 @@ private void SetExportReady(bool ready)
     exportButton.Cursor = ready ? Cursors.Hand : Cursors.Default;
 }
 
+// Sets up the four customer bar graphs (X = customer number, Y = time).
+// Used for the on-screen tab and for the Excel export.
+private void FillCustomerCharts(BarChartControl turnaround, BarChartControl waiting,
+    BarChartControl response, BarChartControl interarrival, SimulationResult result, string unit)
+{
+    void Setup(BarChartControl chart, string title, string measure, Color color)
+    {
+        chart.Title = title;
+        chart.XLabel = "Customer number";
+        chart.YLabel = $"{measure} ({unit})";
+        chart.BarColor = color;
+        chart.BarWidthX = 0.8;
+        chart.IntegerXTicks = true;
+        chart.IntegerYTicks = true;        // all times in the simulator are whole numbers
+        chart.ShowValueLabels = false;
+        chart.YFormat = null;
+    }
+
+    Color waitingBlue = Color.FromArgb(46, 117, 182);
+
+    // Turnaround = waiting (blue) + service (red), stacked.
+    Setup(turnaround, "Turnaround time per customer", "Turnaround time", Color.FromArgb(31, 78, 121));
+    turnaround.SetBars(SimulationStatistics.BuildCustomerBars(result, c => c.Turnaround));
+
+    Setup(waiting, "Waiting time per customer", "Waiting time", waitingBlue);
+    waiting.SetBars(SimulationStatistics.BuildCustomerBars(result, c => c.Waiting));
+
+    Setup(response, "Response time per customer", "Response time", Color.FromArgb(91, 155, 213));
+    response.SetBars(SimulationStatistics.BuildCustomerBars(result, c => c.Response));
+
+    Setup(interarrival, "Interarrival time per customer", "Interarrival time", Color.FromArgb(22, 140, 176));
+    interarrival.SetBars(SimulationStatistics.BuildCustomerBars(result, c => c.Interarrival));
+
+    // ----- information tags shown when the mouse is over a bar -----
+    bool priority = result.Settings.Discipline == QueueDiscipline.Priority;
+
+    SimCustomer? Find(double x)
+    {
+        int index = (int)Math.Round(x) - 1;               // customer numbers start at 1
+        return index >= 0 && index < result.Customers.Count ? result.Customers[index] : null;
+    }
+
+    Func<double, string> Tip(Func<SimCustomer, string[]> lines) => x =>
+    {
+        SimCustomer? c = Find(x);
+        if (c == null) return "";
+        var text = new List<string> { $"Customer {c.Id}" };
+        if (priority) text.Add($"Priority: {c.Priority}");
+        text.AddRange(lines(c));
+        return string.Join(Environment.NewLine, text);
+    };
+
+    turnaround.TooltipFor = Tip(c => new[]
+    {
+        $"Arrival time: {Fmt(c.Arrival)} {unit}",
+        $"Waiting time: {Fmt(c.Waiting)} {unit}",
+        $"Service time: {Fmt(c.ServiceTime)} {unit}",
+        $"Turnaround time: {Fmt(c.Turnaround)} {unit}"
+    });
+    waiting.TooltipFor = Tip(c => new[]
+    {
+        $"Arrival time: {Fmt(c.Arrival)} {unit}",
+        $"Service start time: {Fmt(c.Start)} {unit}",
+        $"Waiting time: {Fmt(c.Waiting)} {unit}"
+    });
+    response.TooltipFor = Tip(c => new[]
+    {
+        $"Arrival time: {Fmt(c.Arrival)} {unit}",
+        $"Service start time: {Fmt(c.Start)} {unit}",
+        $"Response time: {Fmt(c.Response)} {unit}"
+    });
+    interarrival.TooltipFor = Tip(c => new[]
+    {
+        $"Interarrival time: {Fmt(c.Interarrival)} {unit}",
+        $"Arrival time: {Fmt(c.Arrival)} {unit}"
+    });
+}
+
 // ---------------------------------------------------------------
 // Export to Excel
 // ---------------------------------------------------------------
@@ -540,7 +648,18 @@ private void ExportToExcel()
         using LineChartControl utilizationExport = BuildUtilizationChartForExport(result, unit);
         using Bitmap utilizationImage = RenderControl(utilizationExport, 1300, 420);
 
-        ExcelExporter.Export(dialog.FileName, result, lastMeasures, ganttImage, queueImage, utilizationImage);
+        using var turnaroundExport = new BarChartControl();
+        using var waitingExport = new BarChartControl();
+        using var responseExport = new BarChartControl();
+        using var interarrivalExport = new BarChartControl();
+        FillCustomerCharts(turnaroundExport, waitingExport, responseExport, interarrivalExport, result, unit);
+        using Bitmap turnaroundImage = RenderControl(turnaroundExport, 1300, 420);
+        using Bitmap waitingImage = RenderControl(waitingExport, 1300, 420);
+        using Bitmap responseImage = RenderControl(responseExport, 1300, 420);
+        using Bitmap interarrivalImage = RenderControl(interarrivalExport, 1300, 420);
+
+        ExcelExporter.Export(dialog.FileName, result, lastMeasures, ganttImage, queueImage, utilizationImage,
+            turnaroundImage, waitingImage, responseImage, interarrivalImage);
 
         MessageBox.Show(this, "The simulation was exported successfully.", "Export to Excel",
             MessageBoxButtons.OK, MessageBoxIcon.Information);

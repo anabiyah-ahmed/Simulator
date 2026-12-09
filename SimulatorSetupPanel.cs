@@ -177,7 +177,7 @@ public sealed class SimulatorSetupPanel : UserControl
 
     private void UpdateClockLabel()
     {
-        clockField.Label.Text = $"Time ({UnitText}, max {SimulationEngine.MaxClockTime})";
+        clockField.Label.Text = $"Time ({UnitText})";
     }
 
     // ---------------------------------------------------------------

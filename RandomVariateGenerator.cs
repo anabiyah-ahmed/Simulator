@@ -155,7 +155,7 @@ private double SampleGamma(double shape)
 
     // Builds the lookup table:
     //   * Poisson CDF for 0, 1, 2, ... rounded to 4 decimals, stopping at the first
-    //     value where the CDF reaches 0.9999 (or 1).
+    //     value where the CDF reaches 1.
     //   * Lookup column: 0.0000 for the first row, then previous CDF + 0.0001.
     //   * Row n stands for an interarrival of n - 1.
     // "mean" is the mean interarrival time (the reciprocal of the arrival rate).
@@ -181,7 +181,7 @@ private double SampleGamma(double shape)
             rows.Add(new PoissonLookupRow(n + 1, cdf, lookup, n));
 
             previousCdf = cdf;
-            if (cdf >= 0.9999) break;
+            if (cdf >= 1.0) break;
         }
         return rows;
     }
