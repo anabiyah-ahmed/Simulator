@@ -54,7 +54,7 @@ Simulates a queue with 1–20 servers and shows every customer's journey.
 
 - **Cumulative based (Poisson CDF)**: the number of customers equals the number of rows in the Poisson lookup table.
 - **Fixed number of customers**: up to 10,000 customers.
-- **Simulation clock**: arrivals are generated until time T (0 < T ≤ 100; an arrival exactly at T is allowed). Customers already in the system finish their service, and the simulation ends at the last departure.
+- **Simulation clock**: arrivals are generated until time T (0 < T ≤ 1000; an arrival exactly at T is allowed). Customers already in the system finish their service, and the simulation ends at the last departure.
 
 **Queue discipline**
 - **FIFO**: first come, first served.
@@ -85,6 +85,12 @@ Server timelines showing which customer is served and when, including preempted 
 **Performance Graphs**
 - Queue length vs. time
 - Server utilization vs. time (per server and total)
+
+**Customer Graphs**
+- Turnaround time vs. customers
+- Waiting time vs. customers
+- Response time vs. customers
+- Interarrival time vs. customers
 
 ### 4. Export to Excel
 
@@ -146,5 +152,5 @@ Alternatively, open `QueuingModelCalculator.csproj` in Visual Studio and run the
 | Servers (calculator) | up to 500 |
 | Servers (simulator) | 1 to 20 |
 | Customers (simulator) | up to 10,000 |
-| Simulation clock time T | greater than 0, up to 100 |
+| Simulation clock time T | greater than 0, up to 1000 |
 | Gamma shape k | greater than 0, up to 1000 |
